@@ -9,7 +9,7 @@ echo.
 echo Iniciando aplicacao...
 echo.
 
-py -3.11 app.py
+py app.py
 
 if %ERRORLEVEL% NEQ 0 (
     echo.
