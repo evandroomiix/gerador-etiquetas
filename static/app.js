@@ -222,6 +222,7 @@ function payloadAcao() {
 async function abrirPreview() {
   showMsg("");
   if (!fila.length) return showMsg("Adicione ao menos 1 item na fila.");
+  lnShowExportOverlay("Gerando pré-visualização PDF...", "Montando etiquetas na página.");
   try {
     const res = await fetch("/api/pdf/preview", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payloadAcao()) });
     if (!res.ok) throw new Error((await res.json()).error || "Erro ao gerar preview");
@@ -230,45 +231,44 @@ async function abrirPreview() {
     document.getElementById("iframePreview").src = url;
     ativarAba("tab-preview");
   } catch (e) { showMsg(e.message); }
+  finally { lnHideExportOverlay(); }
 }
 
 async function baixarPdf() {
   showMsg("");
   if (!fila.length) return showMsg("Adicione ao menos 1 item na fila.");
+  lnShowExportOverlay("Gerando PDF das etiquetas...", "Aguarde enquanto preparamos o arquivo.");
   try {
     const res = await fetch("/api/pdf/download", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payloadAcao()) });
     if (!res.ok) throw new Error((await res.json()).error || "Erro ao baixar PDF");
-    const blob = await res.blob();
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = "Etiquetas_Lojas_Nordestina.pdf";
-    a.click();
+    await lnDownloadResponse(res, "Etiquetas_Lojas_Nordestina.pdf");
   } catch (e) { showMsg(e.message); }
+  finally { lnHideExportOverlay(); }
 }
 
 async function imprimirDireto() {
   showMsg("");
   if (!fila.length) return showMsg("Adicione ao menos 1 item na fila.");
+  lnShowExportOverlay("Preparando impressão...", "Gerando PDF para envio à impressora.");
   try {
     const res = await fetch("/api/pdf/imprimir", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payloadAcao()) });
     const d = await res.json();
     if (!d.ok) throw new Error(d.error);
     showMsg(d.message, false);
   } catch (e) { showMsg(e.message); }
+  finally { lnHideExportOverlay(); }
 }
 
 async function exportarExcel() {
   showMsg("");
   if (!fila.length) return showMsg("Adicione ao menos 1 item na fila.");
+  lnShowExportOverlay("Gerando Excel...", "Aguarde enquanto preparamos a planilha.");
   try {
     const res = await fetch("/api/excel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payloadAcao()) });
     if (!res.ok) throw new Error((await res.json()).error || "Erro ao exportar Excel");
-    const blob = await res.blob();
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = "Etiquetas_Lojas_Nordestina.xlsx";
-    a.click();
+    await lnDownloadResponse(res, "Etiquetas_Lojas_Nordestina.xlsx");
   } catch (e) { showMsg(e.message); }
+  finally { lnHideExportOverlay(); }
 }
 
 async function sincronizarCampanha() {
@@ -346,4 +346,58 @@ async function salvarCampanhaServidor() {
     if (!d.ok) throw new Error(d.error);
     showMsg(d.message, false);
   } catch (e) { showMsg(e.message); }
+}
+
+
+/* === Helper Global de Animação de Exportação === */
+function lnEnsureExportOverlay() {
+  let el = document.getElementById("lnExportOverlay");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "lnExportOverlay";
+    el.className = "ln-export-overlay";
+    el.setAttribute("role", "status");
+    el.setAttribute("aria-live", "polite");
+    el.innerHTML = `
+      <div class="ln-export-card">
+        <div class="ln-export-ring" aria-hidden="true"></div>
+        <p class="ln-export-title" id="lnExportTitle">Gerando arquivo...</p>
+        <p class="ln-export-sub" id="lnExportSub">Aguarde, isso pode levar alguns segundos.</p>
+        <div class="ln-export-bar" aria-hidden="true"></div>
+      </div>`;
+    document.body.appendChild(el);
+  }
+  return el;
+}
+function lnShowExportOverlay(title, sub) {
+  const el = lnEnsureExportOverlay();
+  const t = el.querySelector("#lnExportTitle");
+  const s = el.querySelector("#lnExportSub");
+  if (t) t.textContent = title || "Gerando arquivo...";
+  if (s) s.textContent = sub || "Aguarde, isso pode levar alguns segundos.";
+  el.classList.add("is-visible");
+}
+function lnHideExportOverlay() {
+  const el = document.getElementById("lnExportOverlay");
+  if (el) el.classList.remove("is-visible");
+}
+function lnExtractFilename(res, fallback) {
+  const disp = res.headers.get("Content-Disposition") || "";
+  const mUtf = disp.match(/filename\*=UTF-8''([^;]+)/i);
+  if (mUtf) return decodeURIComponent(mUtf[1]);
+  const mPlain = disp.match(/filename="?([^";]+)"?/i);
+  if (mPlain) return mPlain[1];
+  return fallback;
+}
+async function lnDownloadResponse(res, fallbackName) {
+  const filename = lnExtractFilename(res, fallbackName);
+  const blob = await res.blob();
+  const blobUrl = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = blobUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
 }

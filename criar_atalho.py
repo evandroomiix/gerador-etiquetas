@@ -11,9 +11,9 @@ def criar_atalho():
     bat_path = os.path.join(app_dir, "INICIAR_GERADOR_ETIQUETAS.bat")
     shortcut_path = os.path.join(desktop, "iCompany - Gerador de Etiquetas Promocionais.lnk")
     
-    icon_path = r"C:\Program Files (x86)\InfoCom\iCompany\iCompany.ico"
+    icon_path = os.path.join(app_dir, "static", "img", "etiquetas.ico")
     if not os.path.exists(icon_path):
-        icon_path = os.path.join(app_dir, "assets", "image1.png")
+        icon_path = os.path.join(app_dir, "assets", "etiquetas.ico")
 
     ps_cmd = f"""
     $WshShell = New-Object -ComObject WScript.Shell

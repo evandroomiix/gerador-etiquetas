@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 """
-Gerador de Etiquetas Promocionais (v2.0 Web UI) — Lojas Nordestina
+Gerador de Etiquetas Promocionais (v2.2 Web UI) — Lojas Nordestina
 Preserva 100% do backend (database.py, etiquetas_pdf.py, etiquetas_excel.py).
 """
 import argparse
+from datetime import datetime
 import io
 import os
 import socket
@@ -204,7 +205,8 @@ def api_pdf_preview():
         _build_pdf_file(payload, tmp)
         with open(tmp, "rb") as f:
             buf = io.BytesIO(f.read())
-        return send_file(buf, mimetype="application/pdf", as_attachment=False, download_name="preview_etiquetas.pdf")
+        ts = datetime.now().strftime("%d-%m-%Y_%H%M%S")
+        return send_file(buf, mimetype="application/pdf", as_attachment=False, download_name=f"Preview_Etiquetas_{ts}.pdf")
     except Exception as e:
         return jsonify({"ok": False, "error": str(e)}), 500
 
@@ -219,7 +221,8 @@ def api_pdf_download():
         _build_pdf_file(payload, tmp)
         with open(tmp, "rb") as f:
             buf = io.BytesIO(f.read())
-        return send_file(buf, mimetype="application/pdf", as_attachment=True, download_name="Etiquetas_Lojas_Nordestina.pdf")
+        ts = datetime.now().strftime("%d-%m-%Y_%H%M%S")
+        return send_file(buf, mimetype="application/pdf", as_attachment=True, download_name=f"Etiquetas_Lojas_Nordestina_{ts}.pdf")
     except Exception as e:
         return jsonify({"ok": False, "error": str(e)}), 500
 
@@ -317,7 +320,7 @@ if __name__ == "__main__":
     if not args.no_login:
         try:
             from auth_icompany import solicitar_login_icompany
-            ico = os.path.join(BASE_DIR, "static", "img", "icone_nordestina.ico")
+            ico = os.path.join(BASE_DIR, "static", "img", "etiquetas.ico")
             logo = os.path.join(BASE_DIR, "static", "img", "logo-nord.png")
             user = solicitar_login_icompany(
                 titulo_app="Lojas Nordestina — Gerador de Etiquetas",
